@@ -383,6 +383,7 @@ def process_game_ratings(
     afk_pids=None,
     afk_protected_pids=None,
     repeated_teammate_ids_by_pid=None,
+    rating_weight=1.0,
 ):
     """
     Process a single game's ratings update using OpenSkill ThurstoneMostellerFull with direct team support.
@@ -401,6 +402,9 @@ def process_game_ratings(
         repeated_teammate_ids_by_pid: Optional dict[player_id, collection[player_id]].
             Each current teammate uses the repeated curve only when that teammate is
             present in the player's collection. None preserves the strict legacy curve.
+        rating_weight: Multiplier in [1.0, 2.5] applied to the OpenSkill mu/sigma change
+            before team-gap, placement protection and AFK adjustments. 1.0 is the
+            standard update.
 
     Returns:
         tuple: (success: bool, updated_player_ratings: dict, modifiers: dict[player_id] -> dict)
@@ -409,7 +413,7 @@ def process_game_ratings(
         - gap_pct: Relative mu gap (1 - mu_low / mu_high) for the high-mu player in a modified team, 0.0 otherwise.
         - gap_scale: Multiplier applied to the high-mu player's delta (0.05-1.0), 1.0 if no modifier.
         - unbalanced_reduction_pct: Temporary mu reduction percentage for unbalanced GM+ teams, 0.0 otherwise.
-        - openskill_rating_change: Displayed-rating change before this team's own grace allocation.
+        - openskill_rating_change: Displayed-rating change (scaled by rating_weight) before this team's own grace allocation.
         - unbalanced_grace_net: Displayed-rating change allocated to a team with nonzero grace before team-gap.
         - team_gap_net: Displayed-rating change added or removed by team-gap after grace.
         - protection_net: Net points from placement/AFK protection, AFK penalties,
@@ -420,7 +424,9 @@ def process_game_ratings(
         - repeat_grace_teammate_id: Teammate whose large repeated gap blocked this player's eligible team grace, else None.
         - repeat_protection_teammate_id: Teammate whose repeat status removed this solo GM+'s third-place protection, else None.
     """
-    
+    if not 1.0 <= rating_weight <= 2.5:
+        raise ValueError(f"Game {game_id}: rating_weight must be between 1.0 and 2.5, got {rating_weight}")
+
     if arena_format is None:
         arena_format = {
             "name": "2x8",
@@ -521,11 +527,11 @@ def process_game_ratings(
         for team_idx, orig_team in enumerate(teams):
             ordinary_team = []
             for p_idx, orig in enumerate(orig_team):
-                final_sigma = orig.sigma + (ordinary_output[team_idx][p_idx].sigma - rate_input[team_idx][p_idx].sigma)
+                final_sigma = orig.sigma + rating_weight * (ordinary_output[team_idx][p_idx].sigma - rate_input[team_idx][p_idx].sigma)
                 if final_sigma <= 0.0:
                     raise RuntimeError(f"Game {game_id}: OpenSkill produced non-positive sigma={final_sigma}")
                 ordinary_team.append(model.rating(
-                    mu=orig.mu + (ordinary_output[team_idx][p_idx].mu - rate_input[team_idx][p_idx].mu),
+                    mu=orig.mu + rating_weight * (ordinary_output[team_idx][p_idx].mu - rate_input[team_idx][p_idx].mu),
                     sigma=max(final_sigma, SIGMA_FLOOR),
                 ))
             ordinary_teams.append(ordinary_team)
@@ -549,11 +555,11 @@ def process_game_ratings(
                 isolated_output = model.rate(isolated_input, ranks=ranks)
                 graced_team = []
                 for p_idx, orig in enumerate(orig_team):
-                    final_sigma = orig.sigma + (isolated_output[team_idx][p_idx].sigma - isolated_input[team_idx][p_idx].sigma)
+                    final_sigma = orig.sigma + rating_weight * (isolated_output[team_idx][p_idx].sigma - isolated_input[team_idx][p_idx].sigma)
                     if final_sigma <= 0.0:
                         raise RuntimeError(f"Game {game_id}: OpenSkill produced non-positive isolated sigma={final_sigma}")
                     graced_team.append(model.rating(
-                        mu=orig.mu + (isolated_output[team_idx][p_idx].mu - isolated_input[team_idx][p_idx].mu),
+                        mu=orig.mu + rating_weight * (isolated_output[team_idx][p_idx].mu - isolated_input[team_idx][p_idx].mu),
                         sigma=max(final_sigma, SIGMA_FLOOR),
                     ))
 
