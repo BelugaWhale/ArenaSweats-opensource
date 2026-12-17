@@ -103,10 +103,9 @@ In order to support solo queue without indirectly buffing boosting, two forms of
 |---|---|
 | Below Grandmaster, regardless of teammates | 3rd or better |
 | Grandmaster+, with no Grandmaster+ teammates and no repeated teammates | 3rd or better |
-| Grandmaster+, with no Grandmaster+ teammates but a repeated teammate | 2nd or better |
-| Grandmaster+, with a Grandmaster+ teammate | None |
+| Grandmaster+, with a Grandmaster+ teammate or a repeated teammate | 2nd or better |
 
-Protected loss is redistributed to eligible players in 4th-6th place, weighted by placement (6th pays the most, 4th the least). Players who cannot receive placement protection do not pay for it, and players receiving AFK protection are also exempt. If nobody is eligible to pay, placement protection still applies without redistributing the loss. In those games, protection adds rating overall; the game is still processed normally.
+Protected loss is redistributed to eligible players in 4th-6th place, weighted by placement (6th pays the most, 4th the least). Grandmaster+ players with a Grandmaster+ teammate do not pay for it, and players receiving AFK protection are also exempt. If nobody is eligible to pay, placement protection still applies without redistributing the loss. In those games, protection adds rating overall; the game is still processed normally.
 
 ### Ranked Breakdown
 

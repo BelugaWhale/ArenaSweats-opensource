@@ -231,7 +231,7 @@ class TeamGapTests(unittest.TestCase):
                                 self.assertLess(modifier["openskill_rating_change"] + modifier["unbalanced_grace_net"] + modifier["team_gap_net"], 0)
                                 protected_through = cutoff
                                 if is_gm:
-                                    protected_through = 0 if gm_teammates else (2 if team_size == 3 and repeated else 3)
+                                    protected_through = (2 if gm_teammates or repeated else 3) if team_size == 3 else (0 if gm_teammates else 3)
                                 if placing <= protected_through:
                                     self.assertEqual(calculate_rating(updated[team[0]]), before[team[0]])
                                     self.assertGreater(modifier["protection_net"], 0)
