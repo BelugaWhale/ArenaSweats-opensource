@@ -16,9 +16,10 @@ LOGGER = logging.getLogger("test_rating_weight")
 # SHA-256 of the unweighted outputs of process_game_ratings for the games built by
 # random_game_results with seeds 0..59 in each format. The 2x8 digest predates rating_weight.
 # The 3x6 digest was regenerated when solo GM+ grace was added and the repeated-teammate
-# grace block removed, and again when GM+ players with a GM+ teammate got 2nd place protection.
+# grace block removed, and again when GM+ players with a GM+ teammate and no
+# repeated teammates got 2nd place protection.
 UNWEIGHTED_RESULTS_SHA256 = {
-    (3, 6): "6086eed1b45e4c2dc19c276e288f80300e63953b1b49cace5eac81c03acc4b7c",
+    (3, 6): "c16251970ed3971971d6608681e494906f482ccc6a8a62aaf079f2aa241a388f",
     (2, 8): "a5642afc5ca5876995f2692364e5e0b10706378a2dc6411504c97378b1d0c996",
 }
 

@@ -655,7 +655,11 @@ def process_game_ratings(
                 afk_penalty_applied_by_pid[pid] = 0
                 is_gm = pid in gm_set if gm_set is not None else False
                 has_gm_teammate = is_gm and gm_count >= 2
-                if has_gm_teammate and expected_team_size != 3:
+                if has_gm_teammate and (
+                    expected_team_size != 3
+                    or repeated_teammate_ids_by_pid is None
+                    or any(teammate_pid != pid and teammate_pid in repeated_teammate_ids_by_pid[pid] for teammate_pid in team_players)
+                ):
                     continue
                 protection_cap = (3 if is_gm else 4) if expected_team_size == 2 else (2 if is_gm else tophalf_cutoff)
                 if (
@@ -688,7 +692,8 @@ def process_game_ratings(
                     protection_net_by_pid[pid] += -base_delta
                     continue
 
-                # GM+ players with a GM+ teammate are protected for 2nd or better only, and don't pay for protection.
+                # GM+ players with a GM+ teammate don't pay for protection: they have it for 2nd or better
+                # only, and only without a repeated teammate.
                 if not has_gm_teammate and placing >= tophalf_cutoff + 1 and placing <= placement_count:
                     donor_weight = float(placing - tophalf_cutoff)
                     donor_entries.append((i, team_player_index, pid, donor_weight))
