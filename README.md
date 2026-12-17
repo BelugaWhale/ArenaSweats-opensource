@@ -95,7 +95,7 @@ Unbalanced Lobby Grace adds rating overall to offset a matchmaking limitation th
 
 In order to support solo queue without indirectly buffing boosting, two forms of protection are added:
 
-**AFK Protection** - If a player would lose rating and has a teammate with 0 kills, fewer than 3 assists, and less than 3000 damage dealt, that player's rating loss is ignored for that game. An identified AFK player's own positive rating gain is also reduced to zero.
+**AFK Protection** - If a player would lose rating and has a teammate who used their abilities (Q, W, E and R) 5 times or fewer and bought 3 items or fewer in the whole game, that player's rating loss is ignored for that game. Chinese server games recorded before December 2026 don't include these counts, so for them an AFK teammate is one with 0 kills, fewer than 3 assists and less than 3000 damage dealt. An identified AFK player's own positive rating gain is also reduced to zero.
 
 **Place Protection** - Protection is decided separately for each player. In 3v3, a rating loss is reduced to zero at these placements. Grandmaster+ includes Challenger; teammates exclude the player themselves.
 
