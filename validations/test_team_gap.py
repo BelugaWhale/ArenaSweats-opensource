@@ -40,52 +40,29 @@ class TeamGapTests(unittest.TestCase):
         )
 
     def test_each_teammate_uses_own_curve_and_lowest_scale_wins(self):
-        _, scales, grace_blocked, repeat_gap, repeat_grace = self.calculate([55, 30], {"teammate_b"})
+        _, scales, repeat_gap = self.calculate([55, 30], {"teammate_b"})
         expected_random_scale = _teammate_penalty_scale_gap_pct(0.5, FRESH_GAP_TRIGGER, FRESH_GAP_SATURATION)
         self.assertAlmostEqual(scales["player"], expected_random_scale)
-        self.assertEqual(grace_blocked, [False])
         self.assertEqual(repeat_gap, {})
-        self.assertEqual(repeat_grace, {})
 
-        gaps, scales, grace_blocked, repeat_gap, repeat_grace = self.calculate([34, 30], {"teammate_b"})
+        gaps, scales, repeat_gap = self.calculate([34, 30], {"teammate_b"})
         self.assertAlmostEqual(gaps["player"], 1 - 34 / 60)
         self.assertAlmostEqual(scales["player"], _teammate_penalty_scale_gap_pct(1 - 34 / 60))
-        self.assertEqual(grace_blocked, [True])
         self.assertEqual(repeat_gap, {"player": "teammate_b"})
-        self.assertEqual(repeat_grace, {"player": "teammate_b"})
 
     def test_fresh_teammate_curve_uses_later_thresholds(self):
         self.assertEqual(_teammate_penalty_scale_gap_pct(FRESH_GAP_TRIGGER, FRESH_GAP_TRIGGER, FRESH_GAP_SATURATION), 1.0)
         self.assertEqual(_teammate_penalty_scale_gap_pct(FRESH_GAP_SATURATION, FRESH_GAP_TRIGGER, FRESH_GAP_SATURATION), 0.05)
         self.assertLess(_teammate_penalty_scale_gap_pct(FRESH_GAP_TRIGGER), 1.0)
 
-    def test_grace_block_uses_repeated_teammates_own_gap(self):
-        _, _, grace_blocked, _, repeat_grace = self.calculate([40.21, 30], {"teammate_b"})
-        self.assertEqual(grace_blocked, [False])
-        self.assertEqual(repeat_grace, {})
-
-        _, _, grace_blocked, _, repeat_grace = self.calculate([40.19, 55], {"teammate_b"})
-        self.assertEqual(grace_blocked, [True])
-        self.assertEqual(repeat_grace, {"player": "teammate_b"})
-
-    def test_process_blocks_grace_for_eligible_team(self):
+    def run_grace_game(self, gm_set, repeated_by_player, repeated_teammates_known=True):
         player_ids = ["player", "teammate_b", "teammate_c", "opponent_a", "opponent_b", "opponent_c"]
         ratings = {
             player_id: self.model.rating(mu=mu)
             for player_id, mu in zip(player_ids, [60, 40, 55, 25, 25, 25])
         }
         pregame_display = {player_id: calculate_rating(rating) for player_id, rating in ratings.items()}
-        repeated_teammates = {player_id: set() for player_id in player_ids}
-        repeated_teammates["player"] = {"teammate_b"}
-        arena_format = {
-            "name": "3x2",
-            "team_count": 2,
-            "team_size": 3,
-            "player_count": 6,
-            "placement_count": 2,
-            "tophalf_cutoff": 1,
-        }
-
+        repeated_teammates = {player_id: set(repeated_by_player.get(player_id, ())) for player_id in player_ids}
         with patch("ranking_algorithm.check_for_unbalanced_lobby", wraps=check_for_unbalanced_lobby) as grace_check:
             success, updated_ratings, modifiers = process_game_ratings(
                 self.model,
@@ -93,16 +70,11 @@ class TeamGapTests(unittest.TestCase):
                 "test-game",
                 ratings,
                 logging.getLogger("test_team_gap"),
-                {"player", "teammate_b"},
-                arena_format=arena_format,
-                repeated_teammate_ids_by_pid=repeated_teammates,
+                gm_set,
+                arena_format={"name": "3x2", "team_count": 2, "team_size": 3, "player_count": 6, "placement_count": 2, "tophalf_cutoff": 1},
+                repeated_teammate_ids_by_pid=repeated_teammates if repeated_teammates_known else None,
             )
-
         self.assertTrue(success)
-        self.assertEqual(grace_check.call_args.kwargs["gm_team_eligible_mask"], [True, False])
-        self.assertEqual(modifiers["player"]["repeat_grace_teammate_id"], "teammate_b")
-        self.assertIsNone(modifiers["teammate_b"]["repeat_grace_teammate_id"])
-        self.assertIsNone(modifiers["player"]["repeat_protection_teammate_id"])
         for player_id in player_ids:
             self.assertEqual(
                 calculate_rating(updated_ratings[player_id]) - pregame_display[player_id],
@@ -111,6 +83,46 @@ class TeamGapTests(unittest.TestCase):
                 + modifiers[player_id]["team_gap_net"]
                 + modifiers[player_id]["protection_net"],
             )
+        return grace_check.call_args.kwargs["gm_team_eligible_mask"], modifiers
+
+    # A silent bug here would give every team with two GM+ players the wrong rating change whenever one has a far lower repeated teammate.
+    def test_two_gm_team_keeps_grace_with_far_lower_repeated_teammate(self):
+        eligible, modifiers = self.run_grace_game({"player", "teammate_b"}, {"player": {"teammate_b"}})
+        self.assertEqual(eligible, [True, False])
+        for player_id in ["player", "teammate_b", "teammate_c"]:
+            self.assertGreater(modifiers[player_id]["unbalanced_reduction_pct"], 0.0)
+            self.assertGreater(modifiers[player_id]["unbalanced_grace_net"], 0)
+            self.assertIsNone(modifiers[player_id]["repeat_grace_teammate_id"])
+
+    # A silent bug here would hand grace to boosted teams, or withhold it from every solo GM+ player, without any error.
+    def test_solo_gm_team_gets_grace_only_without_repeated_teammates(self):
+        eligible, modifiers = self.run_grace_game({"player"}, {})
+        self.assertEqual(eligible, [True, False])
+        for player_id in ["player", "teammate_b", "teammate_c"]:
+            self.assertGreater(modifiers[player_id]["unbalanced_reduction_pct"], 0.0)
+            self.assertGreater(modifiers[player_id]["unbalanced_grace_net"], 0)
+            self.assertIsNone(modifiers[player_id]["repeat_grace_teammate_id"])
+
+        eligible, modifiers = self.run_grace_game({"player"}, {"player": {"teammate_c"}})
+        self.assertEqual(eligible, [True, False])
+        for player_id in ["player", "teammate_b", "teammate_c"]:
+            self.assertEqual(modifiers[player_id]["unbalanced_reduction_pct"], 0.0)
+            self.assertEqual(modifiers[player_id]["unbalanced_grace_net"], 0)
+        self.assertEqual(modifiers["player"]["repeat_grace_teammate_id"], "teammate_c")
+        self.assertIsNone(modifiers["teammate_c"]["repeat_grace_teammate_id"])
+
+        # A lower teammate's own repeats do not count: only the GM+ player's do.
+        eligible, modifiers = self.run_grace_game({"player"}, {"teammate_b": {"teammate_c"}})
+        self.assertGreater(modifiers["player"]["unbalanced_reduction_pct"], 0.0)
+
+        # Unknown repeat status counts as repeated.
+        eligible, modifiers = self.run_grace_game({"player"}, {}, repeated_teammates_known=False)
+        self.assertEqual(eligible, [False, False])
+        self.assertEqual(modifiers["player"]["unbalanced_reduction_pct"], 0.0)
+
+        # No GM+ on the team: no grace.
+        eligible, modifiers = self.run_grace_game(set(), {})
+        self.assertEqual(eligible, [False, False])
 
     def test_unbalanced_grace_uses_continuous_tail_slope(self):
         self.assertAlmostEqual(_unbalanced_grace_reduction_pct(0.20), 0.20 * UNBALANCED_TEAM_MU_REDUCTION)

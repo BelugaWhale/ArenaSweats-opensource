@@ -13,10 +13,12 @@ import ranking_algorithm as ranking
 
 LOGGER = logging.getLogger("test_rating_weight")
 
-# SHA-256 of the outputs produced by process_game_ratings before rating_weight existed,
-# for the games built by random_game_results with seeds 0..59 in each format.
+# SHA-256 of the unweighted outputs of process_game_ratings for the games built by
+# random_game_results with seeds 0..59 in each format. The 2x8 digest predates rating_weight.
+# The 3x6 digest was regenerated when solo GM+ grace was added and the repeated-teammate
+# grace block removed.
 UNWEIGHTED_RESULTS_SHA256 = {
-    (3, 6): "3d6c38521f601e64239f36c624a75557a0a40cc88dea9b00972999a78b373983",
+    (3, 6): "c085f776e324e63dc4032d2a3c1b7075c35338be51f8caaf5051d0bf5d084d80",
     (2, 8): "a5642afc5ca5876995f2692364e5e0b10706378a2dc6411504c97378b1d0c996",
 }
 

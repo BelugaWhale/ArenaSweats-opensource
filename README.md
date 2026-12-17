@@ -67,7 +67,7 @@ There are currently 3 adjustments in place.
 
 ### Repeated Teammates
 
-Some adjustments distinguish between regular teammates and repeated teammates. A current teammate is marked as repeated if they appeared in one of that player's previous few games, or if the pair has played enough games together historically. The historical requirement starts at 3 games together and gradually rises to 7 as that player has more total games.
+Some adjustments distinguish between regular teammates and repeated teammates. A current teammate is marked as repeated if the pair has played enough games together this season, or if their games together make up at least a quarter of that teammate's games this season. The games-together requirement starts at 3 and gradually rises to 7 as that player has more total games. The quarter rule means a new account that plays mostly with one player counts as repeated from their second game together.
 
 ### Adjustment 1 - Team Gap Modifier
 
@@ -81,10 +81,10 @@ The modifier works by scaling the higher-rated player's post-match μ change and
 
 ### Adjustment 2 - Unbalanced Lobby Grace
 
-Unbalanced Lobby Grace helps teams with 2 or more GM+ players when matchmaking places them in a much weaker lobby. Without it, these teams would have very little rating to gain and a great deal to lose, which discourages them from queuing up. It works like this:
+Unbalanced Lobby Grace helps teams with 2 or more GM+ players when matchmaking places them in a much weaker lobby. In 3v3 it also helps a team with 1 GM+ player, as long as that player has no repeated teammate. Without it, these teams would have very little rating to gain and a great deal to lose, which discourages them from queuing up. It works like this:
 
 1. **Lobby gap:** The team's combined μ is compared with the lobby's median team μ. Grace is available only when the team's μ is higher. It uses 22% of this gap in 2v2. In 3v3 it uses 57% through the first 20% of effective lobby gap, then 25% beyond that point.
-2. **Team gap:** Teams with a large internal skill gap receive less Grace. In 3v3, the lobby gap is scaled by `(lowest teammate μ / highest teammate μ) ^ 2.5`. As a separate anti-boosting measure, grace is blocked if a higher-μ player has a repeated teammate with μ at least 33% below them.
+2. **Team gap:** Teams with a large internal skill gap receive less Grace. In 3v3, the lobby gap is scaled by `(lowest teammate μ / highest teammate μ) ^ 2.5`.
 3. **Player distribution:** OpenSkill first distributes the Grace according to each player's uncertainty (σ). Each player's share is then tilted toward lower-μ teammates using `(lowest teammate μ / player μ) ^ 1.5`, where 1.5 is the current distribution strength (`Q`).
 
 The same distribution is applied separately to μ Grace and σ Grace. The team's total μ Grace is preserved. The total σ Grace is preserved unless enforcing the 2.5 sigma floor limits a player's allocated reduction.

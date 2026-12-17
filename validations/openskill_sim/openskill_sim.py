@@ -250,18 +250,24 @@ gm_team_unbalanced_eligible = []
 for team in team_order_ids:
     gm_count = sum(1 for pid in team if pid in gm_set)
     gm_team_any.append(gm_count >= 1)
-    gm_team_unbalanced_eligible.append(gm_count >= min(2, arena_format["team_size"]))
+    solo_gm_without_repeated_teammate = (
+        arena_format["team_size"] == 3
+        and gm_count == 1
+        and repeated_teammate_ids_by_pid is not None
+        and not any(
+            teammate in repeated_teammate_ids_by_pid[pid]
+            for pid in team if pid in gm_set
+            for teammate in team if teammate != pid
+        )
+    )
+    gm_team_unbalanced_eligible.append(gm_count >= min(2, arena_format["team_size"]) or solo_gm_without_repeated_teammate)
 
-gap_pct_by_pid, gap_scale_by_pid, unbalanced_grace_blocked_by_team, _, _ = calculate_teammate_gap_modifiers(
+gap_pct_by_pid, gap_scale_by_pid, _ = calculate_teammate_gap_modifiers(
     teams_ratings,
     gm_team_any,
     team_order_ids,
     repeated_teammate_ids_by_pid,
 )
-gm_team_unbalanced_eligible = [
-    eligible and not unbalanced_grace_blocked_by_team[team_index]
-    for team_index, eligible in enumerate(gm_team_unbalanced_eligible)
-]
 
 ranks = list(range(arena_format["team_count"]))
 baseline_rated = model.rate(teams_ratings, ranks=ranks)

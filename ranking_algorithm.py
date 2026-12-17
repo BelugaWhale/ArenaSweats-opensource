@@ -20,7 +20,8 @@ FRESH_GAP_SATURATION = 0.65
 # Unbalanced lobby configuration.
 # A team is considered "unbalanced" if its mu sum is above the lobby's
 # median team mu (any positive gap). The check is only performed for teams
-# that meet the format-specific GM+ threshold. For such teams we temporarily
+# with two or more GM+ players and, in 3v3, teams with one GM+ player who has
+# no repeated teammate. For such teams we temporarily
 # reduce their mu based on the fractional gap before calling model.rate. In
 # 3v3, the first 20% uses the 57% slope and any excess uses a 25% slope. The
 # fractional gap is additionally scaled by
@@ -37,7 +38,6 @@ UNBALANCED_TEAM_MU_REDUCTION = 0.57 if IS_3X6 else 0.22   # Apply 57% of the eff
 UNBALANCED_3V3_GRACE_BREAKPOINT = 0.20
 UNBALANCED_3V3_GRACE_TAIL_SLOPE = 0.25
 UNBALANCED_PAIR_RATIO_ALPHA = 2.5 if IS_3X6 else 3.0
-UNBALANCED_GRACE_REPEATED_TEAMMATE_GAP_MIN = 0.33
 UNBALANCED_GRACE_ALLOCATION_Q = 1.5
 '''
 ArenaSweats uses OpenSkill's ThurstoneMostellerFull model for 8-team Arena games.
@@ -47,7 +47,7 @@ Each player is represented by:
 
 This module applies production rating updates in three stages:
 1) Base OpenSkill rate() update on all teams.
-2) Optional unbalanced-lobby grace for teams that meet the GM+ threshold,
+2) Optional unbalanced-lobby grace for teams that meet the GM+ rule,
    then a q-tilt of that team's natural mu/sigma grace toward lower-mu teammates.
 3) Team-gap modifier for high-mu players in GM-scoped teams.
 
@@ -154,8 +154,6 @@ def calculate_teammate_gap_modifiers(teams, gm_team_any, team_player_ids, repeat
     gap_pct_by_pid = {}
     gap_scale_by_pid = {}
     repeat_team_gap_teammate_by_pid = {}
-    repeat_grace_teammate_by_pid = {}
-    unbalanced_grace_blocked_by_team = [False] * len(teams)
 
     for team_index, team in enumerate(teams):
         if not gm_team_any[team_index]:
@@ -173,7 +171,6 @@ def calculate_teammate_gap_modifiers(teams, gm_team_any, team_player_ids, repeat
             player_fresh_teammate_scale = 1.0
             player_gap_teammate_id = None
             player_gap_repeated = False
-            player_grace_gap_pct = 0.0
 
             for teammate_index, teammate_rating in enumerate(team):
                 if teammate_index == player_index or teammate_rating.mu >= player_rating.mu:
@@ -193,11 +190,6 @@ def calculate_teammate_gap_modifiers(teams, gm_team_any, team_player_ids, repeat
                     player_gap_scale = scale
                     player_gap_teammate_id = teammate_id
                     player_gap_repeated = repeated_teammates is not None and teammate_id in repeated_teammates
-                if repeated_teammates is not None and teammate_id in repeated_teammates and gap_pct >= UNBALANCED_GRACE_REPEATED_TEAMMATE_GAP_MIN:
-                    unbalanced_grace_blocked_by_team[team_index] = True
-                    if gap_pct > player_grace_gap_pct:
-                        player_grace_gap_pct = gap_pct
-                        repeat_grace_teammate_by_pid[player_id] = teammate_id
 
             if player_gap_pct > 0.0:
                 gap_pct_by_pid[player_id] = player_gap_pct
@@ -208,13 +200,7 @@ def calculate_teammate_gap_modifiers(teams, gm_team_any, team_player_ids, repeat
             ):
                 repeat_team_gap_teammate_by_pid[player_id] = player_gap_teammate_id
 
-    return (
-        gap_pct_by_pid,
-        gap_scale_by_pid,
-        unbalanced_grace_blocked_by_team,
-        repeat_team_gap_teammate_by_pid,
-        repeat_grace_teammate_by_pid,
-    )
+    return gap_pct_by_pid, gap_scale_by_pid, repeat_team_gap_teammate_by_pid
 
 def apply_teammate_gap_penalty(model, teams, new_teams, team_player_ids, gap_scale_by_pid):
     """
@@ -258,7 +244,7 @@ def check_for_unbalanced_lobby(model, teams, logger, gm_team_eligible_mask=None)
         teams: List of teams, where each team is a list of Rating objects.
         logger: Logger or None.
         gm_team_eligible_mask: Optional list[bool] indicating whether each team
-            meets the format-specific GM+ threshold. If provided, only teams
+            meets the GM+ rule for grace. If provided, only teams
             with True are eligible for the grace.
 
     Returns:
@@ -421,7 +407,7 @@ def process_game_ratings(
         - afk_protection_applied: 1 if an AFK-protected teammate was floored to +0, else 0.
         - afk_penalty_applied: 1 if an AFK player's positive gain was floored to +0, else 0.
         - repeat_team_gap_teammate_id: Teammate whose repeat status made the selected team-gap curve stricter, else None.
-        - repeat_grace_teammate_id: Teammate whose large repeated gap blocked this player's eligible team grace, else None.
+        - repeat_grace_teammate_id: Repeated teammate who stopped this solo GM+'s team grace, else None.
         - repeat_protection_teammate_id: Teammate whose repeat status removed this solo GM+'s third-place protection, else None.
     """
     if not 1.0 <= rating_weight <= 2.5:
@@ -482,19 +468,31 @@ def process_game_ratings(
             gm_team_unbalanced_eligible.append(False)
             gm_team_counts.append(0)
 
-    (
-        gap_pct_by_pid,
-        gap_scale_by_pid,
-        unbalanced_grace_blocked_by_team,
-        repeat_team_gap_teammate_by_pid,
-        repeat_grace_teammate_by_pid,
-    ) = calculate_teammate_gap_modifiers(
+    gap_pct_by_pid, gap_scale_by_pid, repeat_team_gap_teammate_by_pid = calculate_teammate_gap_modifiers(
         teams,
         gm_team_any,
         team_player_ids,
         repeated_teammate_ids_by_pid,
     )
-    gm_team_unbalanced_eligible_before_repeat = list(gm_team_unbalanced_eligible)
+
+    # A 3-player team with one GM+ is also eligible for unbalanced lobby grace,
+    # unless that player has a repeated teammate. Unknown repeat status counts
+    # as repeated, as it does for team-gap.
+    repeat_grace_teammate_by_pid = {}
+    unbalanced_grace_blocked_by_team = [False] * len(teams)
+    if expected_team_size == 3 and repeated_teammate_ids_by_pid is not None:
+        for team_index, team_players in enumerate(team_player_ids):
+            if gm_team_counts[team_index] != 1:
+                continue
+            solo_gm_pid = next(pid for pid in team_players if pid in gm_set)
+            repeated_teammate_pid = next(
+                (teammate_pid for teammate_pid in team_players if teammate_pid != solo_gm_pid and teammate_pid in repeated_teammate_ids_by_pid[solo_gm_pid]),
+                None,
+            )
+            gm_team_unbalanced_eligible[team_index] = True
+            if repeated_teammate_pid is not None:
+                unbalanced_grace_blocked_by_team[team_index] = True
+                repeat_grace_teammate_by_pid[solo_gm_pid] = repeated_teammate_pid
 
     ranks = list(range(len(teams)))
 
@@ -509,7 +507,7 @@ def process_game_ratings(
             model,
             rate_input,
             logger,
-            gm_team_eligible_mask=gm_team_unbalanced_eligible_before_repeat,
+            gm_team_eligible_mask=gm_team_unbalanced_eligible,
         )
         if adjusted_teams is None:
             unbalanced_reductions = [0.0] * len(teams)
