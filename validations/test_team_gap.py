@@ -488,5 +488,28 @@ class TeamGapTests(unittest.TestCase):
             self.assertEqual(isolated_modifiers[f"p{index}"]["unbalanced_grace_net"], 0)
 
 
+class NegativeMuTests(unittest.TestCase):
+    def test_a_game_with_a_below_zero_teammate_on_a_strong_team_is_rated_without_grace(self):
+        # Why: such a game used to fail, so all 18 players lost its result and the account stayed below 0 for good
+        # (over 500 games in 13 days on China HN1, Dec 2026).
+        model = instantiate_rating_model()
+        pids = [[f"{team}{seat}" for seat in range(3)] for team in range(6)]
+        for low_mu in (0.0, -0.25, -4.87):
+            with self.subTest(low_mu=low_mu):
+                ratings = {pid: model.rating(mu=25, sigma=3) for team in pids for pid in team}
+                ratings["00"], ratings["01"] = model.rating(mu=65, sigma=2.5), model.rating(mu=64, sigma=2.5)
+                ratings["02"] = model.rating(mu=low_mu, sigma=3)
+                before = dict(ratings)
+                ok, after, modifiers = process_game_ratings(
+                    model, [(pid, place) for place, team in enumerate(pids, 1) for pid in team], "game", ratings,
+                    logging.getLogger("test"), {"00", "01"},
+                    arena_format={"team_count": 6, "team_size": 3, "player_count": 18, "placement_count": 6, "tophalf_cutoff": 3},
+                    repeated_teammate_ids_by_pid={pid: set() for team in pids for pid in team})
+                self.assertTrue(ok)
+                self.assertEqual({modifiers[pid]["unbalanced_reduction_pct"] for pid in pids[0]}, {0.0})
+                self.assertGreater(after["02"].mu, before["02"].mu)
+                self.assertLess(after["50"].mu, before["50"].mu)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -339,11 +339,13 @@ def _unbalanced_team_ratio_scale(team_ratings, alpha=None):
     mus = [r.mu for r in team_ratings]
     mu_hi = max(mus)
     mu_lo = min(mus)
-    if mu_hi <= 0.0 or mu_lo < 0.0:
+    if mu_hi <= 0.0:
         raise ValueError(
             f"Invalid mu values for unbalanced team-ratio scaling: mu_hi={mu_hi}, mu_lo={mu_lo}"
         )
-    if mu_lo == 0.0:
+    # Grace shrinks to nothing as the lowest mu falls to 0, and stays there below 0: an account that keeps losing can
+    # go negative, and its games must still be rated.
+    if mu_lo <= 0.0:
         return 0.0
 
     return (mu_lo / mu_hi) ** current_alpha
