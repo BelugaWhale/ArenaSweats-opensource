@@ -63,7 +63,7 @@ Arena is a complicated mode (6 teams, duos/trios, boosting pressure, bravery, ma
 
 As covered in [Principle #3](#-arenasweats-ranked-principles), ranked adjustments are community-driven and discussed on [Discord](https://discord.gg/BvGFJ4WEWg).
 
-There are currently 3 adjustments in place. In each game they apply in this order: Unbalanced Lobby Grace, Team Gap, then Protection. [ArenaSweats Events](#arenasweats-events) games can also count for more.
+There are currently 3 adjustments in place. In each game they apply in this order: Unbalanced Lobby Grace, Team Gap, then Protection.
 
 ### Repeated Teammates
 
@@ -108,13 +108,6 @@ In order to support solo queue without indirectly buffing boosting, two forms of
 | Grandmaster+, with a Grandmaster+ teammate and a repeated teammate | None |
 
 Protected loss is redistributed to eligible players in 4th-6th place, weighted by placement (6th pays the most, 4th the least). Grandmaster+ players with a Grandmaster+ teammate do not pay for it, and players receiving AFK protection are also exempt. If nobody is eligible to pay, placement protection still applies without redistributing the loss. In those games, protection adds rating overall; the game is still processed normally.
-
-### ArenaSweats Events
-
-A game played through ArenaSweats Events can have a rating weight from 1× to 2.5×, shown on the event as "Rating ×". The μ and σ changes from OpenSkill, including any Unbalanced Lobby Grace, are multiplied by that weight. Team Gap and Protection then apply to the larger change.
-
-- **Players outside the event:** if matchmaking fills the lobby with players who are not in the event, they are rated as in any other game. Event players are not rated against an outside team that finished above them.
-- **Breaking the event's pick rules:** a disqualified player is rated as if their team finished last. Their event teammates keep their real placement and any rating loss, but cannot gain rating from that game.
 
 ### Ranked Breakdown
 
