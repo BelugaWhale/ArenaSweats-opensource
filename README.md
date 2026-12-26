@@ -4,7 +4,7 @@ This repository includes content used for the www.arenasweats.lol website.
 
 **ArenaSweats** is a ranked leaderboard and achievement tracker for LoL Arena gamemode.
 
-The core of ArenaSweats, its ranked leaderboard, is powered by **LOTS** of data. ALL Arena matches of ALL players are tracked **GLOBALLY** (except China) in near real-time.
+The core of ArenaSweats, its ranked leaderboard, is powered by **LOTS** of data. ALL Arena matches of ALL players are tracked **GLOBALLY** in near real-time. China's servers are included too, with data collected by players in China. Bot lobbies are left out.
 
 Once all game data is collected, it goes through a ranking algorithm called **OpenSkill TM**. OpenSkill ThurstoneMosteller model is an industry-leading ranking algorithm with unmatched speed and competitive accuracy. It is a Bayesian ranking algorithm, which is the same as TrueSkill. Such algorithms have been implemented extensively for video game rankings, including by Riot for Summoner's Rift ranked.
 
@@ -63,7 +63,7 @@ Arena is a complicated mode (6 teams, duos/trios, boosting pressure, bravery, ma
 
 As covered in [Principle #3](#-arenasweats-ranked-principles), ranked adjustments are community-driven and discussed on [Discord](https://discord.gg/BvGFJ4WEWg).
 
-There are currently 3 adjustments in place.
+There are currently 3 adjustments in place. In each game they apply in this order: Unbalanced Lobby Grace, Team Gap, then Protection. [ArenaSweats Events](#arenasweats-events) games can also count for more.
 
 ### Repeated Teammates
 
@@ -109,9 +109,16 @@ In order to support solo queue without indirectly buffing boosting, two forms of
 
 Protected loss is redistributed to eligible players in 4th-6th place, weighted by placement (6th pays the most, 4th the least). Grandmaster+ players with a Grandmaster+ teammate do not pay for it, and players receiving AFK protection are also exempt. If nobody is eligible to pay, placement protection still applies without redistributing the loss. In those games, protection adds rating overall; the game is still processed normally.
 
+### ArenaSweats Events
+
+A game played through ArenaSweats Events can have a rating weight from 1× to 2.5×, shown on the event as "Rating ×". The μ and σ changes from OpenSkill, including any Unbalanced Lobby Grace, are multiplied by that weight. Team Gap and Protection then apply to the larger change.
+
+- **Players outside the event:** if matchmaking fills the lobby with players who are not in the event, they are rated as in any other game. Event players are not rated against an outside team that finished above them.
+- **Breaking the event's pick rules:** a disqualified player is rated as if their team finished last. Their event teammates keep their real placement and any rating loss, but cannot gain rating from that game.
+
 ### Ranked Breakdown
 
-The Ranked Breakdown on the website shows how each match produced its final rating changes. You can switch between all 6 teams and see their pre-game μ and σ, combined team strength, OpenSkill result, Unbalanced Lobby Grace, Team Gap reduction, protection, and final result.
+The Ranked Breakdown on the website shows how each match produced its final rating changes. You can switch between all 6 teams and see their pre-game μ and σ, combined team strength, OpenSkill result, Unbalanced Lobby Grace, Team Gap reduction, protection (the Safety net column), and final result.
 
 Each player's adjustments are shown in displayed rating points and add up to their final change. An **R** beside a player means a repeated teammate directly affected one of their adjustments; its tooltip names that teammate and explains the effect.
 

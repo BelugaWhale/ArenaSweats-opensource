@@ -40,16 +40,17 @@ UNBALANCED_3V3_GRACE_TAIL_SLOPE = 0.25
 UNBALANCED_PAIR_RATIO_ALPHA = 2.5 if IS_3X6 else 3.0
 UNBALANCED_GRACE_ALLOCATION_Q = 1.5
 '''
-ArenaSweats uses OpenSkill's ThurstoneMostellerFull model for 8-team Arena games.
+ArenaSweats uses OpenSkill's ThurstoneMostellerFull model for Arena games: 6 teams of 3, or 8 teams of 2 in 2v2 seasons.
 Each player is represented by:
 - mu (μ): current estimated skill
 - sigma (σ): uncertainty in that estimate
 
-This module applies production rating updates in three stages:
+This module applies production rating updates in four stages:
 1) Base OpenSkill rate() update on all teams.
 2) Optional unbalanced-lobby grace for teams that meet the GM+ rule,
    then a q-tilt of that team's natural mu/sigma grace toward lower-mu teammates.
 3) Team-gap modifier for high-mu players in GM-scoped teams.
+4) Placement protection, paid for by the lower placements, then AFK protection and the AFK penalty.
 
 REFERENCES:
 - https://openskill.me/
